@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Household Budget Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#07000f; --bg2:#0e0020; --card:rgba(14,0,32,0.82); --card2:rgba(20,0,45,0.9);
+  --pink:#ff71ce; --cyan:#01cdfe; --purple:#b967ff; --mint:#05ffa1; --yellow:#fffb96; --red:#ff3864;
+  --text:#f0e6ff; --muted:rgba(240,230,255,0.45); --border:rgba(255,113,206,0.22); --border2:rgba(1,205,254,0.22);
+  --gp:0 0 8px rgba(255,113,206,0.7),0 0 24px rgba(255,113,206,0.3);
+  --gc:0 0 8px rgba(1,205,254,0.7),0 0 24px rgba(1,205,254,0.3);
+  --gu:0 0 8px rgba(185,103,255,0.7),0 0 24px rgba(185,103,255,0.3);
+  --p1c:#01cdfe; --p1pale:rgba(1,205,254,0.12);
+  --p2c:#ff71ce; --p2pale:rgba(255,113,206,0.12);
+  --hhc:#b967ff; --hhpale:rgba(185,103,255,0.12);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:15px;overflow-x:hidden;}
+#stars{position:fixed;inset:0;pointer-events:none;z-index:0;}
+#star-canvas{position:absolute;inset:0;}
+.retro-grid{position:fixed;bottom:0;left:0;right:0;height:55vh;pointer-events:none;z-index:0;
+  background:linear-gradient(to bottom,transparent 0%,rgba(255,113,206,0.06) 100%),
+  repeating-linear-gradient(90deg,transparent,transparent 59px,rgba(255,113,206,0.13) 60px),
+  repeating-linear-gradient(0deg,transparent,transparent 59px,rgba(255,113,206,0.13) 60px);
+  transform:perspective(400px) rotateX(38deg);transform-origin:bottom center;}
+.retro-grid::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(7,0,15,0) 0%,rgba(7,0,15,0.85) 55%,rgba(7,0,15,1) 100%);}
+.retro-sun{position:fixed;bottom:48vh;left:50%;transform:translateX(-50%);width:220px;height:110px;border-radius:110px 110px 0 0;
+  background:linear-gradient(180deg,#fffb96 0%,#ff71ce 55%,#b967ff 100%);
+  box-shadow:0 0 60px rgba(255,113,206,0.55),0 0 120px rgba(255,113,206,0.25);pointer-events:none;z-index:0;overflow:hidden;}
+.retro-sun::before,.retro-sun::after,.sb,.sc,.sd,.se{content:'';position:absolute;left:0;right:0;background:var(--bg);}
+.retro-sun::before{top:38px;height:10px;} .retro-sun::after{top:54px;height:8px;}
+.sb{top:67px;height:7px;} .sc{top:79px;height:6px;} .sd{top:89px;height:6px;} .se{top:98px;height:6px;}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,0.08) 0px,rgba(0,0,0,0.08) 1px,transparent 1px,transparent 3px);}
+.page{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;}
+.main{max-width:1220px;margin:0 auto;padding:20px 20px 80px;display:flex;flex-direction:column;gap:20px;width:100%;}
+
+/* HEADER */
+.header{position:sticky;top:0;z-index:200;background:rgba(7,0,15,0.92);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--pink);box-shadow:0 1px 0 rgba(255,113,206,0.3),0 4px 32px rgba(255,113,206,0.12);
+  padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.header-left{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+.logo{font-family:'Orbitron',sans-serif;font-size:18px;font-weight:900;letter-spacing:0.05em;white-space:nowrap;
+  color:var(--pink);text-shadow:var(--gp);cursor:pointer;transition:opacity 0.2s;}
+.logo:hover{opacity:0.8;}
+.logo span{color:var(--cyan);text-shadow:var(--gc);}
+.logo em{font-style:normal;color:var(--purple);text-shadow:var(--gu);}
+.period-toggle{display:flex;gap:2px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:8px;padding:3px;}
+.period-btn{background:transparent;border:none;color:var(--muted);padding:5px 14px;border-radius:6px;cursor:pointer;
+  font-family:'Orbitron',sans-serif;font-size:10px;font-weight:600;letter-spacing:0.06em;transition:all 0.2s;white-space:nowrap;}
+.period-btn.active{background:var(--pink);color:#07000f;box-shadow:var(--gp);}
+.settings-btn{background:rgba(185,103,255,0.1);border:1px solid rgba(185,103,255,0.4);color:var(--purple);
+  padding:7px 14px;border-radius:8px;cursor:pointer;font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;
+  display:flex;align-items:center;gap:6px;transition:all 0.2s;white-space:nowrap;box-shadow:0 0 8px rgba(185,103,255,0.2);}
+.settings-btn:hover{background:rgba(185,103,255,0.2);box-shadow:var(--gu);}
+
+/* PERSON TABS */
+.person-tabs-bar{position:sticky;top:57px;z-index:190;background:rgba(7,0,15,0.95);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;overflow-x:auto;}
+.person-tab{padding:11px 20px;border:none;background:transparent;font-family:'Orbitron',sans-serif;font-size:9px;
+  font-weight:600;letter-spacing:0.08em;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;
+  transition:all 0.18s;display:flex;align-items:center;gap:7px;white-space:nowrap;text-transform:uppercase;}
+.person-tab .tab-dot{width:7px;height:7px;border-radius:50%;opacity:0.35;transition:all 0.18s;flex-shrink:0;}
+.person-tab.active{border-bottom-color:var(--tab-col,var(--pink));color:var(--tab-col,var(--pink));
+  text-shadow:0 0 8px var(--tab-col,var(--pink));}
+.person-tab.active .tab-dot{opacity:1;box-shadow:0 0 8px var(--tab-col,var(--pink));}
+
+/* SECTION */
+.section{display:flex;flex-direction:column;}
+.section-header{display:flex;align-items:center;justify-content:space-between;padding:9px 0 7px;cursor:pointer;
+  user-select:none;border-bottom:1px solid var(--border);margin-bottom:14px;}
+.section-title{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.14em;color:var(--muted);
+  display:flex;align-items:center;gap:8px;text-transform:uppercase;transition:color 0.2s;}
+.section-title .si{font-size:12px;}
+.section-header:hover .section-title{color:var(--pink);text-shadow:var(--gp);}
+.collapse-arrow{font-size:10px;color:var(--muted);transition:transform 0.25s;}
+.section.collapsed .collapse-arrow{transform:rotate(-90deg);}
+.section.collapsed .section-body{display:none;}
+
+/* SUMMARY */
+.summary-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+.summary-card{background:var(--card);border-radius:12px;padding:18px 20px;border:1px solid var(--border);
+  backdrop-filter:blur(12px);position:relative;overflow:hidden;transition:all 0.2s;}
+.summary-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.summary-card.ci::before{background:linear-gradient(90deg,var(--p1c),var(--mint));}
+.summary-card.ce::before{background:linear-gradient(90deg,var(--p2c),var(--red));}
+.summary-card.cb::before{background:linear-gradient(90deg,var(--hhc),var(--p2c));}
+.summary-card:hover{border-color:rgba(255,113,206,0.45);box-shadow:0 0 20px rgba(255,113,206,0.1);}
+.s-label{font-family:'Orbitron',sans-serif;font-size:8px;font-weight:700;letter-spacing:0.12em;color:var(--muted);margin-bottom:10px;text-transform:uppercase;}
+.s-amount{font-family:'Share Tech Mono',monospace;font-size:26px;letter-spacing:-0.5px;line-height:1;}
+.s-amount.inc{color:var(--p1c);} .s-amount.exp{color:var(--p2c);}
+.s-amount.pos{color:var(--mint);text-shadow:0 0 8px rgba(5,255,161,0.6);}
+.s-amount.neg{color:var(--red);text-shadow:0 0 8px rgba(255,56,100,0.6);}
+.s-sub{font-size:12px;color:var(--muted);margin-top:5px;}
+.mini-bd{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:4px;}
+.mini-item{font-size:11px;display:flex;align-items:center;gap:5px;color:var(--muted);font-family:'Share Tech Mono',monospace;}
+.mini-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+
+/* PANELS */
+.grid-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.panel{background:var(--card);border-radius:12px;border:1px solid var(--border);backdrop-filter:blur(12px);overflow:hidden;}
+.panel-header{padding:13px 18px 11px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.panel-title{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.1em;color:var(--text);text-transform:uppercase;display:flex;align-items:center;gap:7px;}
+.pdot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.panel-body{padding:14px 18px;}
+
+/* FORMS */
+.form-row{display:grid;gap:10px;margin-bottom:10px;}
+.form-row.c2{grid-template-columns:1fr 1fr;}
+.form-group{display:flex;flex-direction:column;gap:4px;}
+label{font-family:'Orbitron',sans-serif;font-size:8px;font-weight:700;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase;}
+input,select{background:rgba(255,255,255,0.04);border:1px solid rgba(255,113,206,0.2);border-radius:7px;
+  padding:8px 10px;font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--text);outline:none;transition:all 0.2s;width:100%;}
+input:focus,select:focus{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(1,205,254,0.15),var(--gc);}
+select option{background:#0e0020;color:var(--text);}
+.person-chips{display:flex;gap:6px;flex-wrap:wrap;}
+.pchip{padding:5px 12px;border-radius:20px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);
+  font-family:'Orbitron',sans-serif;font-size:9px;font-weight:600;letter-spacing:0.06em;cursor:pointer;
+  color:var(--muted);transition:all 0.18s;text-transform:uppercase;}
+.pchip:hover{border-color:rgba(255,255,255,0.3);}
+
+/* BUTTONS */
+.btn{padding:9px 18px;border-radius:8px;border:none;font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;
+  letter-spacing:0.07em;cursor:pointer;transition:all 0.18s;display:inline-flex;align-items:center;gap:6px;text-transform:uppercase;}
+.btn-inc{background:rgba(1,205,254,0.12);color:var(--cyan);border:1px solid var(--cyan);box-shadow:0 0 10px rgba(1,205,254,0.2);}
+.btn-inc:hover{background:rgba(1,205,254,0.22);box-shadow:var(--gc);}
+.btn-exp{background:rgba(255,113,206,0.12);color:var(--pink);border:1px solid var(--pink);box-shadow:0 0 10px rgba(255,113,206,0.2);}
+.btn-exp:hover{background:rgba(255,113,206,0.22);box-shadow:var(--gp);}
+.btn-xp{background:rgba(185,103,255,0.12);color:var(--purple);border:1px solid var(--purple);box-shadow:0 0 10px rgba(185,103,255,0.2);}
+.btn-xp:hover{background:rgba(185,103,255,0.22);box-shadow:var(--gu);}
+.btn-sm{padding:5px 11px;font-size:8px;}
+.btn-ghost{background:transparent;color:var(--pink);border:1px solid rgba(255,113,206,0.3);}
+.btn-ghost:hover{background:rgba(255,113,206,0.1);}
+.btn-sec{background:rgba(255,255,255,0.05);color:var(--text);border:1px solid var(--border);}
+.btn-sec:hover{background:rgba(255,255,255,0.1);}
+
+/* EXPORT BAR */
+.export-bar{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 18px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;backdrop-filter:blur(12px);}
+.export-info{font-size:12px;color:var(--muted);}
+.export-info strong{color:var(--text);font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:0.06em;}
+.export-btns{display:flex;gap:8px;flex-shrink:0;}
+
+/* TRANSACTIONS */
+.tx-list{max-height:300px;overflow-y:auto;}
+.tx-item{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,113,206,0.1);gap:10px;}
+.tx-item:last-child{border-bottom:none;}
+.tx-left{display:flex;align-items:center;gap:9px;flex:1;min-width:0;}
+.tx-icon{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.tx-icon.inc{background:rgba(1,205,254,0.12);border:1px solid rgba(1,205,254,0.25);}
+.tx-icon.exp{background:rgba(255,113,206,0.12);border:1px solid rgba(255,113,206,0.25);}
+.tx-desc{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text);}
+.tx-meta{font-size:11px;color:var(--muted);margin-top:1px;display:flex;align-items:center;gap:5px;font-family:'Share Tech Mono',monospace;}
+.tx-amount{font-family:'Share Tech Mono',monospace;font-weight:600;font-size:13px;white-space:nowrap;}
+.tx-amount.inc{color:var(--p1c);} .tx-amount.exp{color:var(--p2c);}
+.tx-right{display:flex;align-items:center;gap:7px;flex-shrink:0;}
+.pbadge{display:inline-block;padding:1px 7px;border-radius:10px;font-family:'Orbitron',sans-serif;font-size:8px;font-weight:700;letter-spacing:0.05em;}
+
+/* CHARTS */
+.chart-wrap{position:relative;height:210px;}
+.cat-list{display:flex;flex-direction:column;gap:7px;max-height:260px;overflow-y:auto;}
+.cat-item{display:flex;align-items:center;gap:9px;}
+.cat-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.cat-bar-wrap{flex:1;background:rgba(255,255,255,0.06);border-radius:4px;height:5px;overflow:hidden;}
+.cat-bar{height:100%;border-radius:4px;transition:width 0.5s ease;}
+.cat-name{font-size:11px;width:110px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Share Tech Mono',monospace;}
+.cat-pct{font-size:10px;color:var(--muted);width:32px;text-align:right;font-family:'Share Tech Mono',monospace;}
+.cat-val{font-size:11px;font-weight:600;width:72px;text-align:right;font-family:'Share Tech Mono',monospace;color:var(--text);}
+
+/* PERIOD TABLE */
+.ptable{width:100%;border-collapse:collapse;font-size:12px;}
+.ptable th{text-align:left;font-family:'Orbitron',sans-serif;font-size:8px;font-weight:700;
+  letter-spacing:0.1em;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--border);text-transform:uppercase;}
+.ptable td{padding:9px 12px;border-bottom:1px solid rgba(255,113,206,0.08);font-family:'Share Tech Mono',monospace;}
+.ptable tr:last-child td{border-bottom:none;} .ptable tr.cur{background:rgba(255,113,206,0.05);}
+.ic{color:var(--p1c);} .ec{color:var(--p2c);}
+.bc.p{color:var(--mint);font-weight:700;} .bc.n{color:var(--red);font-weight:700;}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:9px;font-weight:700;font-family:'Orbitron',sans-serif;letter-spacing:0.04em;}
+.tg{background:rgba(5,255,161,0.1);color:var(--mint);border:1px solid rgba(5,255,161,0.3);}
+.tr{background:rgba(255,56,100,0.1);color:var(--red);border:1px solid rgba(255,56,100,0.3);}
+.tc{background:rgba(255,113,206,0.12);color:var(--pink);border:1px solid rgba(255,113,206,0.3);}
+.empty{text-align:center;padding:28px 16px;color:var(--muted);font-size:12px;}
+.empty-icon{font-size:26px;margin-bottom:6px;}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(7,0,15,0.8);backdrop-filter:blur(8px);z-index:1000;
+  display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:#0e0020;border:1px solid var(--pink);border-radius:16px;width:100%;max-width:580px;
+  max-height:88vh;overflow-y:auto;box-shadow:var(--gp),0 0 60px rgba(185,103,255,0.2);
+  transform:translateY(20px) scale(0.97);transition:transform 0.25s;}
+.modal-overlay.open .modal{transform:translateY(0) scale(1);}
+.modal-head{padding:18px 22px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;
+  justify-content:space-between;position:sticky;top:0;background:#0e0020;z-index:1;}
+.modal-head h2{font-family:'Orbitron',sans-serif;font-size:15px;font-weight:900;color:var(--pink);text-shadow:var(--gp);letter-spacing:0.06em;}
+.modal-close{width:28px;height:28px;border-radius:7px;border:1px solid var(--border);background:transparent;cursor:pointer;
+  font-size:14px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:all 0.15s;}
+.modal-close:hover{background:rgba(255,113,206,0.15);color:var(--pink);border-color:var(--pink);}
+.modal-body{padding:20px 22px;display:flex;flex-direction:column;gap:22px;}
+.msec-title{font-family:'Orbitron',sans-serif;font-size:8px;font-weight:700;letter-spacing:0.12em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:11px;padding-bottom:7px;border-bottom:1px solid var(--border);}
+.msec-note{font-size:11px;color:var(--muted);font-family:'Share Tech Mono',monospace;text-transform:none;letter-spacing:0;margin-left:6px;}
+
+/* PERSON ROWS IN SETTINGS */
+.prow{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.prow-label{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;color:var(--muted);letter-spacing:0.06em;width:90px;flex-shrink:0;text-transform:uppercase;}
+.prow input[type="text"]{flex:1;}
+/* color swatch picker — same pattern for persons and categories */
+.cswatch{width:32px;height:32px;border-radius:8px;border:1.5px solid rgba(255,255,255,0.2);cursor:pointer;
+  position:relative;overflow:hidden;flex-shrink:0;transition:border-color 0.2s;}
+.cswatch:hover{border-color:rgba(255,255,255,0.5);}
+.cswatch input[type="color"]{position:absolute;inset:-6px;width:calc(100%+12px);height:calc(100%+12px);
+  opacity:0;cursor:pointer;border:none;padding:0;background:none;}
+
+/* CAT MANAGER */
+.cat-mgr-list{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;max-height:200px;overflow-y:auto;}
+.cat-mgr-item{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(255,255,255,0.04);
+  border-radius:8px;border:1px solid rgba(255,113,206,0.12);}
+.cat-mgr-name{flex:1;font-size:13px;font-family:'Rajdhani',sans-serif;color:var(--text);}
+.cat-del{width:22px;height:22px;border-radius:5px;border:none;background:transparent;color:var(--muted);
+  cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;flex-shrink:0;}
+.cat-del:hover{background:rgba(255,113,206,0.15);color:var(--pink);}
+.add-cat-row{display:flex;gap:8px;} .add-cat-row input{flex:1;}
+
+/* TOAST */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--bg2);border:1px solid var(--pink);color:var(--pink);
+  text-shadow:var(--gp);padding:10px 18px;border-radius:10px;font-family:'Orbitron',sans-serif;font-size:10px;
+  font-weight:700;letter-spacing:0.06em;z-index:9999;transform:translateY(60px);opacity:0;transition:all 0.3s;
+  pointer-events:none;box-shadow:var(--gp);}
+.toast.show{transform:translateY(0);opacity:1;}
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,113,206,0.3);border-radius:4px;}
+@media(max-width:860px){.grid-two,.summary-row{grid-template-columns:1fr;}.export-bar{flex-direction:column;align-items:flex-start;}}
+</style>
+</head>
+<body>
+<div id="stars"><canvas id="star-canvas"></canvas></div>
+<div class="retro-grid"></div>
+<div class="retro-sun"><div class="sb"></div><div class="sc"></div><div class="sd"></div><div class="se"></div></div>
+
+<div class="page">
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo" id="logo-text" onclick="openSettings()" title="Click to edit title">
+      &#x2600; HH <span>BUDGET</span> <em>OS</em>
+    </div>
+    <div class="period-toggle">
+      <button class="period-btn active" onclick="setPeriod('biweekly')">Bi-Weekly</button>
+      <button class="period-btn" onclick="setPeriod('monthly')">Monthly</button>
+      <button class="period-btn" onclick="setPeriod('yearly')">Yearly</button>
+    </div>
+  </div>
+  <button class="settings-btn" onclick="openSettings()">&#9881; Settings</button>
+</div>
+
+<!-- PERSON TABS -->
+<div class="person-tabs-bar">
+  <button class="person-tab active" data-person="all" onclick="setTab('all')">
+    <span class="tab-dot" id="dot-all"></span><span id="tab-all">All</span>
+  </button>
+  <button class="person-tab" data-person="p1" onclick="setTab('p1')">
+    <span class="tab-dot" id="dot-p1"></span><span id="tab-p1">Person 1</span>
+  </button>
+  <button class="person-tab" data-person="p2" onclick="setTab('p2')">
+    <span class="tab-dot" id="dot-p2"></span><span id="tab-p2">Person 2</span>
+  </button>
+  <button class="person-tab" data-person="household" onclick="setTab('household')">
+    <span class="tab-dot" id="dot-hh"></span>Household
+  </button>
+</div>
+
+<div class="main">
+
+<!-- SUMMARY -->
+<div class="section" id="sec-sum">
+  <div class="section-header" onclick="toggleSec('sec-sum')">
+    <div class="section-title"><span class="si">&#x25A0;</span> Summary <span id="sum-chip" style="font-family:'Orbitron',sans-serif;font-size:8px;background:rgba(255,113,206,0.1);color:var(--pink);padding:2px 8px;border-radius:8px;border:1px solid rgba(255,113,206,0.3);margin-left:4px;text-transform:none;letter-spacing:0.02em"></span></div>
+    <span class="collapse-arrow">&#9660;</span>
+  </div>
+  <div class="section-body"><div class="summary-row" id="sum-row"></div></div>
+</div>
+
+<!-- EXPORT -->
+<div class="export-bar">
+  <div class="export-info"><strong>// EXPORT CSV</strong> &nbsp;Notion-compatible &mdash; includes Person column.</div>
+  <div class="export-btns">
+    <button class="btn btn-xp btn-sm" onclick="exportCSV('biweekly')">&#x2193; Bi-Wkly</button>
+    <button class="btn btn-xp btn-sm" onclick="exportCSV('monthly')">&#x2193; Monthly</button>
+    <button class="btn btn-xp btn-sm" onclick="exportCSV('yearly')">&#x2193; Yearly</button>
+  </div>
+</div>
+
+<!-- ADD -->
+<div class="section" id="sec-add">
+  <div class="section-header" onclick="toggleSec('sec-add')">
+    <div class="section-title"><span class="si">&#x25A0;</span> Add Transactions</div>
+    <span class="collapse-arrow">&#9660;</span>
+  </div>
+  <div class="section-body">
+    <div class="grid-two">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="pdot" id="inc-dot"></span>Add Income</div></div>
+        <div class="panel-body">
+          <div class="form-row c2">
+            <div class="form-group"><label>Date</label><input type="date" id="inc-date"></div>
+            <div class="form-group"><label>Amount ($)</label><input type="number" id="inc-amount" placeholder="0.00" step="0.01" min="0"></div>
+          </div>
+          <div class="form-row c2">
+            <div class="form-group"><label>Source</label><select id="inc-source"></select></div>
+            <div class="form-group"><label>Description</label><input type="text" id="inc-desc" placeholder="e.g. Bi-weekly paycheck"></div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px"><label>Assign To</label><div class="person-chips" id="inc-chips"></div></div>
+          <button class="btn btn-inc" onclick="addIncome()">+ Add Income</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="pdot" id="exp-dot"></span>Add Expense</div></div>
+        <div class="panel-body">
+          <div class="form-row c2">
+            <div class="form-group"><label>Date</label><input type="date" id="exp-date"></div>
+            <div class="form-group"><label>Amount ($)</label><input type="number" id="exp-amount" placeholder="0.00" step="0.01" min="0"></div>
+          </div>
+          <div class="form-row c2">
+            <div class="form-group"><label>Category</label><select id="exp-category"></select></div>
+            <div class="form-group"><label>Description</label><input type="text" id="exp-desc" placeholder="e.g. FPL Electric bill"></div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px"><label>Assign To</label><div class="person-chips" id="exp-chips"></div></div>
+          <button class="btn btn-exp" onclick="addExpense()">+ Add Expense</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div class="section" id="sec-charts">
+  <div class="section-header" onclick="toggleSec('sec-charts')">
+    <div class="section-title"><span class="si">&#x25A0;</span> Spending Breakdown</div>
+    <span class="collapse-arrow">&#9660;</span>
+  </div>
+  <div class="section-body">
+    <div class="grid-two">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="pdot" id="pie-dot" style="background:var(--p2c)"></span>By Category</div></div>
+        <div class="panel-body"><div class="chart-wrap"><canvas id="pie-chart"></canvas></div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="pdot" id="bar-dot" style="background:var(--p1c)"></span>Category Details</div></div>
+        <div class="panel-body"><div class="cat-list" id="cat-list"><div class="empty"><div class="empty-icon">&#x25C8;</div>No expenses yet</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PERIODS -->
+<div class="section" id="sec-periods">
+  <div class="section-header" onclick="toggleSec('sec-periods')">
+    <div class="section-title"><span class="si">&#x25A0;</span> Period Summary Table</div>
+    <span class="collapse-arrow">&#9660;</span>
+  </div>
+  <div class="section-body">
+    <div class="panel"><div class="panel-body" style="padding:0"><div id="period-wrap"><div class="empty"><div class="empty-icon">&#x25C8;</div>Add transactions to see periods</div></div></div></div>
+  </div>
+</div>
+
+<!-- LOGS -->
+<div class="section" id="sec-logs">
+  <div class="section-header" onclick="toggleSec('sec-logs')">
+    <div class="section-title"><span class="si">&#x25A0;</span> Transaction Logs</div>
+    <span class="collapse-arrow">&#9660;</span>
+  </div>
+  <div class="section-body">
+    <div class="grid-two">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="pdot" id="ilog-dot"></span>Income Log</div><span id="inc-lbl" style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted)"></span></div>
+        <div class="panel-body"><div class="tx-list" id="inc-list"><div class="empty"><div class="empty-icon">&#x25C8;</div>No income entries</div></div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title"><span class="pdot" id="elog-dot"></span>Expense Log</div><span id="exp-lbl" style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted)"></span></div>
+        <div class="panel-body"><div class="tx-list" id="exp-list"><div class="empty"><div class="empty-icon">&#x25C8;</div>No expense entries</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+</div><!-- /page -->
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="modal" onclick="closeOut(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>// SETTINGS</h2>
+      <button class="modal-close" onclick="closeSettings()">&#10005;</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Title -->
+      <div>
+        <div class="msec-title">&#x25A0; Tracker Title</div>
+        <div class="form-group">
+          <label>Display Title</label>
+          <input type="text" id="cfg-title" placeholder="e.g. HH BUDGET OS" maxlength="40">
+        </div>
+        <button class="btn btn-sec btn-sm" style="margin-top:8px" onclick="saveTitle()">Save Title</button>
+      </div>
+
+      <!-- People + Colors -->
+      <div>
+        <div class="msec-title">&#x25A0; Household Members <span class="msec-note">— swatch = pick color</span></div>
+
+        <div class="prow">
+          <div class="prow-label">Person 1</div>
+          <div class="cswatch" id="sw-p1" title="Pick color">
+            <input type="color" id="col-p1" onchange="livePersonColor('p1',this.value)" oninput="livePersonColor('p1',this.value)">
+          </div>
+          <input type="text" id="name-p1" placeholder="Name" maxlength="24" style="flex:1">
+        </div>
+
+        <div class="prow">
+          <div class="prow-label">Person 2</div>
+          <div class="cswatch" id="sw-p2" title="Pick color">
+            <input type="color" id="col-p2" onchange="livePersonColor('p2',this.value)" oninput="livePersonColor('p2',this.value)">
+          </div>
+          <input type="text" id="name-p2" placeholder="Name" maxlength="24" style="flex:1">
+        </div>
+
+        <div class="prow">
+          <div class="prow-label">Household</div>
+          <div class="cswatch" id="sw-hh" title="Pick color">
+            <input type="color" id="col-hh" onchange="livePersonColor('hh',this.value)" oninput="livePersonColor('hh',this.value)">
+          </div>
+          <span style="font-family:'Orbitron',sans-serif;font-size:10px;color:var(--muted);letter-spacing:0.05em;flex:1;padding-left:4px">Shared expenses</span>
+        </div>
+
+        <button class="btn btn-sec btn-sm" style="margin-top:4px" onclick="saveMembers()">Save Members</button>
+      </div>
+
+      <!-- Expense cats -->
+      <div>
+        <div class="msec-title">&#x25A0; Expense Categories <span class="msec-note">— swatch = change color</span></div>
+        <div class="cat-mgr-list" id="exp-mgr"></div>
+        <div class="add-cat-row">
+          <input type="text" id="new-exp" placeholder="New category&hellip;" maxlength="30">
+          <button class="btn btn-exp btn-sm" onclick="addExpCat()">+ Add</button>
+        </div>
+      </div>
+
+      <!-- Income sources -->
+      <div>
+        <div class="msec-title">&#x25A0; Income Sources <span class="msec-note">— swatch = change color</span></div>
+        <div class="cat-mgr-list" id="inc-mgr"></div>
+        <div class="add-cat-row">
+          <input type="text" id="new-inc" placeholder="New source&hellip;" maxlength="30">
+          <button class="btn btn-inc btn-sm" onclick="addIncCat()">+ Add</button>
+        </div>
+      </div>
+
+      <!-- Data -->
+      <div>
+        <div class="msec-title">&#x25A0; Data</div>
+        <button class="btn btn-ghost btn-sm" onclick="clearAll()">&#x2715; Clear All Data</button>
+        <p style="font-size:11px;color:var(--muted);margin-top:6px;font-family:'Share Tech Mono',monospace;">Export a CSV backup first. Cannot be undone.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── DEFAULTS ── */
+const DEF_EC=['Housing','Utilities','Groceries','Dining Out','Transportation','Health','Entertainment','Shopping','Savings','Personal Care','Subscriptions','Other'];
+const DEF_IC=['Paycheck','Freelance','Bonus','Tax Refund','Gift','Investment','Other'];
+const VP=['#ff71ce','#01cdfe','#b967ff','#05ffa1','#fffb96','#ff6b9d','#c77dff','#48cae4','#f72585','#4cc9f0','#7209b7','#3a0ca3','#00f5d4','#fee440','#ff4d6d','#a8dadc'];
+
+/* ── STATE ── */
+let txns=ld('hbv4_tx',[]);
+let cfg=ld('hbv4_cfg',{
+  title:'HH BUDGET OS',
+  p1:'Person 1',p2:'Person 2',
+  p1Col:'#01cdfe',p2Col:'#ff71ce',hhCol:'#b967ff',
+  eCats:[...DEF_EC],iCats:[...DEF_IC],
+  eCols:Object.fromEntries(DEF_EC.map((c,i)=>[c,VP[i%VP.length]])),
+  iCols:Object.fromEntries(DEF_IC.map((c,i)=>[c,VP[(i+3)%VP.length]]))
+});
+let period='biweekly',tab='all';
+let incPer='p1',expPer='household';
+let pieChart=null;
+
+function ld(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch{return d;}}
+function sv(){localStorage.setItem('hbv4_tx',JSON.stringify(txns));localStorage.setItem('hbv4_cfg',JSON.stringify(cfg));}
+
+/* ── STARFIELD ── */
+(function(){
+  const c=document.getElementById('star-canvas'),ctx=c.getContext('2d');
+  function rsz(){c.width=window.innerWidth;c.height=window.innerHeight;}rsz();window.addEventListener('resize',rsz);
+  const st=Array.from({length:180},()=>({x:Math.random()*window.innerWidth,y:Math.random()*window.innerHeight*0.65,r:Math.random()*1.3+0.2,a:Math.random(),s:Math.random()*0.005+0.002}));
+  function draw(){ctx.clearRect(0,0,c.width,c.height);st.forEach(s=>{s.a+=s.s;if(s.a>1||s.a<0)s.s*=-1;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(240,230,255,${s.a*0.85})`;ctx.fill();});requestAnimationFrame(draw);}
+  draw();
+})();
+
+/* ── HEX UTILS ── */
+function h2r(hex){return[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];}
+function rgba(hex,a){const[r,g,b]=h2r(hex);return`rgba(${r},${g},${b},${a})`;}
+function glow(hex,s=0.7,b=0.3){const[r,g,v]=h2r(hex);return`0 0 8px rgba(${r},${g},${v},${s}),0 0 24px rgba(${r},${g},${v},${b})`;}
+
+/* ── APPLY PERSON COLORS ── */
+function applyPersonColors(){
+  const R=document.documentElement.style;
+  R.setProperty('--p1c',cfg.p1Col);
+  R.setProperty('--p1pale',rgba(cfg.p1Col,0.12));
+  R.setProperty('--p2c',cfg.p2Col);
+  R.setProperty('--p2pale',rgba(cfg.p2Col,0.12));
+  R.setProperty('--hhc',cfg.hhCol);
+  R.setProperty('--hhpale',rgba(cfg.hhCol,0.12));
+
+  /* tab active colors via individual CSS vars on each tab */
+  const tabs={all:cfg.p2Col,p1:cfg.p1Col,p2:cfg.p2Col,household:cfg.hhCol};
+  document.querySelectorAll('.person-tab').forEach(t=>{
+    t.style.setProperty('--tab-col',tabs[t.dataset.person]);
+  });
+
+  /* dot background colors */
+  const dotMap={'dot-all':cfg.p2Col,'dot-p1':cfg.p1Col,'dot-p2':cfg.p2Col,'dot-hh':cfg.hhCol};
+  Object.entries(dotMap).forEach(([id,col])=>{const el=document.getElementById(id);if(el)el.style.background=col;});
+
+  /* panel accent dots */
+  const iDot=document.getElementById('inc-dot');
+  const eDot=document.getElementById('exp-dot');
+  const iLog=document.getElementById('ilog-dot');
+  const eLog=document.getElementById('elog-dot');
+  const pieDot=document.getElementById('pie-dot');
+  const barDot=document.getElementById('bar-dot');
+  if(iDot){iDot.style.background=cfg.p1Col;iDot.style.boxShadow=glow(cfg.p1Col);}
+  if(eDot){eDot.style.background=cfg.p2Col;eDot.style.boxShadow=glow(cfg.p2Col);}
+  if(iLog){iLog.style.background=cfg.p1Col;iLog.style.boxShadow=glow(cfg.p1Col);}
+  if(eLog){eLog.style.background=cfg.p2Col;eLog.style.boxShadow=glow(cfg.p2Col);}
+  if(pieDot){pieDot.style.background=cfg.p2Col;pieDot.style.boxShadow=glow(cfg.p2Col);}
+  if(barDot){barDot.style.background=cfg.p1Col;barDot.style.boxShadow=glow(cfg.p1Col);}
+
+  /* swatch backgrounds in settings if open */
+  const sw1=document.getElementById('sw-p1');const sw2=document.getElementById('sw-p2');const swh=document.getElementById('sw-hh');
+  if(sw1)sw1.style.background=cfg.p1Col;
+  if(sw2)sw2.style.background=cfg.p2Col;
+  if(swh)swh.style.background=cfg.hhCol;
+}
+
+/* live preview while color picker is open */
+function livePersonColor(who,col){
+  if(who==='p1')cfg.p1Col=col;
+  else if(who==='p2')cfg.p2Col=col;
+  else cfg.hhCol=col;
+  applyPersonColors();render();
+}
+
+/* ── APPLY TITLE ── */
+function applyTitle(){
+  const parts=cfg.title.split(' ');
+  if(parts.length<=1){document.getElementById('logo-text').innerHTML=`&#x2600; ${cfg.title}`;return;}
+  const mid=Math.floor(parts.length/2);
+  const p1=parts.slice(0,mid).join(' ');
+  const p2=parts[mid];
+  const p3=parts.slice(mid+1).join(' ');
+  let html=`&#x2600; ${p1}`;
+  if(p2)html+=` <span>${p2}</span>`;
+  if(p3)html+=` <em>${p3}</em>`;
+  document.getElementById('logo-text').innerHTML=html;
+}
+
+/* ── INIT ── */
+document.addEventListener('DOMContentLoaded',()=>{
+  const t=new Date().toISOString().split('T')[0];
+  document.getElementById('inc-date').value=t;
+  document.getElementById('exp-date').value=t;
+  applyPersonColors();applyTitle();applyNames();rebuildDropdowns();render();
+});
+
+/* ── NAMES ── */
+function applyNames(){
+  document.getElementById('tab-p1').textContent=cfg.p1;
+  document.getElementById('tab-p2').textContent=cfg.p2;
+  rebuildChips();
+}
+function rebuildChips(){
+  document.getElementById('inc-chips').innerHTML=[
+    {v:'p1',n:cfg.p1,s:`background:${cfg.p1Col};border-color:${cfg.p1Col};color:#07000f`},
+    {v:'p2',n:cfg.p2,s:`background:${cfg.p2Col};border-color:${cfg.p2Col};color:#07000f`}
+  ].map(x=>`<button type="button" class="pchip" data-v="${x.v}" onclick="selChip('inc',this)"
+    style="${incPer===x.v?x.s:'border-color:rgba(255,255,255,0.12)'}">${x.n}</button>`).join('');
+  document.getElementById('exp-chips').innerHTML=[
+    {v:'p1',n:cfg.p1,s:`background:${cfg.p1Col};border-color:${cfg.p1Col};color:#07000f`},
+    {v:'p2',n:cfg.p2,s:`background:${cfg.p2Col};border-color:${cfg.p2Col};color:#07000f`},
+    {v:'household',n:'Household',s:`background:${cfg.hhCol};border-color:${cfg.hhCol};color:#07000f`}
+  ].map(x=>`<button type="button" class="pchip" data-v="${x.v}" onclick="selChip('exp',this)"
+    style="${expPer===x.v?x.s:'border-color:rgba(255,255,255,0.12)'}">${x.n}</button>`).join('');
+}
+function selChip(f,el){
+  const v=el.dataset.v;
+  if(f==='inc'){incPer=v;}else{expPer=v;}
+  rebuildChips();
+}
+
+/* ── DROPDOWNS ── */
+function rebuildDropdowns(){
+  const es=document.getElementById('exp-category'),is=document.getElementById('inc-source');
+  const ev=es.value,iv=is.value;
+  es.innerHTML=cfg.eCats.map(c=>`<option${c===ev?' selected':''}>${c}</option>`).join('');
+  is.innerHTML=cfg.iCats.map(c=>`<option${c===iv?' selected':''}>${c}</option>`).join('');
+}
+
+/* ── PERIOD UTILS ── */
+function pkey(date,p){
+  const d=new Date(date+'T00:00:00');
+  if(p==='yearly')return d.getFullYear().toString();
+  if(p==='monthly')return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  const s=new Date(d.getFullYear(),0,1);
+  return d.getFullYear()+'-BW'+String(Math.floor((d-s)/864e5/14)+1).padStart(2,'0');
+}
+function plabel(k,p){
+  if(p==='yearly')return k;
+  if(p==='monthly'){const[y,m]=k.split('-');return['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+y;}
+  const[y,bw]=k.split('-');const n=parseInt(bw.replace('BW',''));
+  const sd=new Date(parseInt(y),0,1+(n-1)*14),ed=new Date(parseInt(y),0,(n-1)*14+14);
+  const f=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});return f(sd)+' \u2013 '+f(ed);
+}
+function ck(){return pkey(new Date().toISOString().split('T')[0],period);}
+function filterTx(){let r=txns.filter(t=>pkey(t.date,period)===ck());if(tab!=='all')r=r.filter(t=>t.person===tab);return r;}
+
+/* ── ADD / DELETE ── */
+function addIncome(){
+  const date=document.getElementById('inc-date').value;
+  const amt=parseFloat(document.getElementById('inc-amount').value);
+  const src=document.getElementById('inc-source').value;
+  const desc=document.getElementById('inc-desc').value.trim();
+  if(!date||!amt||amt<=0){toast('! Enter date + amount');return;}
+  txns.push({id:Date.now(),type:'Income',date,amount:amt,category:src,description:desc||src,person:incPer});
+  sv();render();document.getElementById('inc-amount').value='';document.getElementById('inc-desc').value='';
+  toast('+ INCOME LOGGED');
+}
+function addExpense(){
+  const date=document.getElementById('exp-date').value;
+  const amt=parseFloat(document.getElementById('exp-amount').value);
+  const cat=document.getElementById('exp-category').value;
+  const desc=document.getElementById('exp-desc').value.trim();
+  if(!date||!amt||amt<=0){toast('! Enter date + amount');return;}
+  txns.push({id:Date.now(),type:'Expense',date,amount:amt,category:cat,description:desc||cat,person:expPer});
+  sv();render();document.getElementById('exp-amount').value='';document.getElementById('exp-desc').value='';
+  toast('+ EXPENSE LOGGED');
+}
+function delTx(id){txns=txns.filter(t=>t.id!==id);sv();render();}
+
+/* ── SWITCH ── */
+function setPeriod(p){period=p;document.querySelectorAll('.period-btn').forEach((b,i)=>b.classList.toggle('active',['biweekly','monthly','yearly'][i]===p));render();}
+function setTab(t){tab=t;document.querySelectorAll('.person-tab').forEach(b=>b.classList.toggle('active',b.dataset.person===t));render();}
+function toggleSec(id){document.getElementById(id).classList.toggle('collapsed');}
+
+/* ── RENDER ── */
+function fmt(n){return '$'+(Math.abs(n)).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+function pct(v,t){return t>0?Math.round(v/t*100):0;}
+function pname(p){return p==='p1'?cfg.p1:p==='p2'?cfg.p2:'Household';}
+function pcol(p){return p==='p1'?cfg.p1Col:p==='p2'?cfg.p2Col:cfg.hhCol;}
+function catCol(cat,type){const map=type==='Expense'?cfg.eCols:cfg.iCols;return map[cat]||VP[0];}
+
+const ICONS={Housing:'&#x1F3E0;',Utilities:'&#x26A1;',Groceries:'&#x1F6D2;','Dining Out':'&#x1F374;',Transportation:'&#x1F697;',Health:'&#x1F48A;',Entertainment:'&#x1F3AC;',Shopping:'&#x1F6CD;',Savings:'&#x1F3E6;','Personal Care':'&#x1FAE7;',Subscriptions:'&#x1F4F1;',Other:'&#x1F4E6;',Paycheck:'&#x1F4B5;',Freelance:'&#x1F4BB;',Bonus:'&#x1F381;','Tax Refund':'&#x1F4CB;',Gift:'&#x1F380;',Investment:'&#x1F4C8;'};
+function ic(cat){return ICONS[cat]||'&#x1F4B0;';}
+
+function render(){
+  const fx=filterTx();
+  const inc=fx.filter(t=>t.type==='Income'),exp=fx.filter(t=>t.type==='Expense');
+  const ti=inc.reduce((s,t)=>s+t.amount,0),te=exp.reduce((s,t)=>s+t.amount,0),bal=ti-te;
+  const lbl=plabel(ck(),period);
+  document.getElementById('sum-chip').textContent=lbl;
+  document.getElementById('inc-lbl').textContent=lbl;
+  document.getElementById('exp-lbl').textContent=lbl;
+
+  let incBk='',expBk='';
+  if(tab==='all'){
+    const mkF=(p,tp)=>txns.filter(t=>pkey(t.date,period)===ck()&&t.person===p&&t.type===tp).reduce((s,t)=>s+t.amount,0);
+    incBk=`<div class="mini-bd">
+      <div class="mini-item"><span class="mini-dot" style="background:${cfg.p1Col}"></span>${cfg.p1}: ${fmt(mkF('p1','Income'))}</div>
+      <div class="mini-item"><span class="mini-dot" style="background:${cfg.p2Col}"></span>${cfg.p2}: ${fmt(mkF('p2','Income'))}</div></div>`;
+    expBk=`<div class="mini-bd">
+      <div class="mini-item"><span class="mini-dot" style="background:${cfg.p1Col}"></span>${cfg.p1}: ${fmt(mkF('p1','Expense'))}</div>
+      <div class="mini-item"><span class="mini-dot" style="background:${cfg.p2Col}"></span>${cfg.p2}: ${fmt(mkF('p2','Expense'))}</div>
+      <div class="mini-item"><span class="mini-dot" style="background:${cfg.hhCol}"></span>Household: ${fmt(mkF('household','Expense'))}</div></div>`;
+  }
+  const vl=tab==='all'?'COMBINED':tab==='household'?'HOUSEHOLD':pname(tab).toUpperCase();
+  document.getElementById('sum-row').innerHTML=`
+    <div class="summary-card ci">
+      <div class="s-label">Income \u00B7 ${vl}</div>
+      <div class="s-amount inc">${fmt(ti)}</div>
+      <div class="s-sub">${inc.length} entr${inc.length===1?'y':'ies'}</div>${incBk}
+    </div>
+    <div class="summary-card ce">
+      <div class="s-label">Expenses \u00B7 ${vl}</div>
+      <div class="s-amount exp">${fmt(te)}</div>
+      <div class="s-sub">${exp.length} entr${exp.length===1?'y':'ies'}</div>${expBk}
+    </div>
+    <div class="summary-card cb">
+      <div class="s-label">Net Balance \u00B7 ${vl}</div>
+      <div class="s-amount ${bal>=0?'pos':'neg'}">${bal<0?'-':''}${fmt(bal)}</div>
+      <div class="s-sub">${ti>0?pct(bal,ti)+'% savings rate':'&mdash;'}</div>
+    </div>`;
+  renderLists(inc,exp);renderCharts(exp);renderPeriods();
+}
+
+function fd(d){return new Date(d+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
+
+function txRow(t,tc){
+  const col=pcol(t.person),pn=pname(t.person),sign=t.type==='Income'?'+':'-';
+  const iconBg=t.type==='Income'?rgba(cfg.p1Col,0.12):rgba(cfg.p2Col,0.12);
+  const iconBorder=t.type==='Income'?rgba(cfg.p1Col,0.3):rgba(cfg.p2Col,0.3);
+  const amtCol=t.type==='Income'?cfg.p1Col:cfg.p2Col;
+  return`<div class="tx-item">
+    <div class="tx-left">
+      <div class="tx-icon ${tc}" style="background:${iconBg};border-color:${iconBorder}">${ic(t.category)}</div>
+      <div style="min-width:0">
+        <div class="tx-desc">${t.description}</div>
+        <div class="tx-meta">${t.category} \u00B7 ${fd(t.date)}
+          <span class="pbadge" style="background:${rgba(col,0.15)};color:${col};border:1px solid ${rgba(col,0.35)}">${pn}</span>
+        </div>
+      </div>
+    </div>
+    <div class="tx-right">
+      <div class="tx-amount" style="color:${amtCol}">${sign}${fmt(t.amount)}</div>
+      <button class="btn btn-ghost btn-sm" onclick="delTx(${t.id})" style="padding:3px 7px">&#10005;</button>
+    </div>
+  </div>`;
+}
+function renderLists(inc,exp){
+  const sd=a=>a.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('inc-list').innerHTML=inc.length?sd(inc).map(t=>txRow(t,'inc')).join(''):'<div class="empty"><div class="empty-icon">&#x25C8;</div>No income this period</div>';
+  document.getElementById('exp-list').innerHTML=exp.length?sd(exp).map(t=>txRow(t,'exp')).join(''):'<div class="empty"><div class="empty-icon">&#x25C8;</div>No expenses this period</div>';
+}
+
+function renderCharts(expenses){
+  const map={};expenses.forEach(t=>{map[t.category]=(map[t.category]||0)+t.amount;});
+  const sorted=Object.entries(map).sort((a,b)=>b[1]-a[1]);
+  const labels=sorted.map(e=>e[0]),data=sorted.map(e=>e[1]);
+  const colors=labels.map(l=>catCol(l,'Expense'));
+  const te=data.reduce((s,v)=>s+v,0);
+  const ctx=document.getElementById('pie-chart').getContext('2d');
+  if(pieChart)pieChart.destroy();
+  if(!labels.length){document.getElementById('cat-list').innerHTML='<div class="empty"><div class="empty-icon">&#x25C8;</div>No expenses yet</div>';return;}
+  pieChart=new Chart(ctx,{
+    type:'doughnut',data:{labels,datasets:[{data,backgroundColor:colors,borderWidth:2,borderColor:'rgba(7,0,15,0.8)'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>` ${c.label}: ${fmt(c.raw)} (${Math.round(c.raw/te*100)}%)`},
+      bodyColor:'#f0e6ff',backgroundColor:'rgba(14,0,32,0.95)',borderColor:'rgba(255,113,206,0.4)',borderWidth:1}}}
+  });
+  document.getElementById('cat-list').innerHTML=sorted.map(([cat,val],i)=>`
+    <div class="cat-item">
+      <div class="cat-dot" style="background:${colors[i]};box-shadow:0 0 6px ${colors[i]}80"></div>
+      <div class="cat-name">${cat}</div>
+      <div class="cat-bar-wrap"><div class="cat-bar" style="width:${pct(val,te)}%;background:${colors[i]}"></div></div>
+      <div class="cat-pct">${pct(val,te)}%</div>
+      <div class="cat-val">${fmt(val)}</div>
+    </div>`).join('');
+}
+
+function renderPeriods(){
+  let base=tab==='all'?txns:txns.filter(t=>t.person===tab);
+  if(!base.length){document.getElementById('period-wrap').innerHTML='<div class="empty"><div class="empty-icon">&#x25C8;</div>Add transactions to see periods</div>';return;}
+  const map={};base.forEach(t=>{const k=pkey(t.date,period);if(!map[k])map[k]={inc:0,exp:0};if(t.type==='Income')map[k].inc+=t.amount;else map[k].exp+=t.amount;});
+  const cur=ck();const rows=Object.entries(map).sort((a,b)=>b[0].localeCompare(a[0]));
+  document.getElementById('period-wrap').innerHTML=`
+    <table class="ptable"><thead><tr><th>Period</th><th>Income</th><th>Expenses</th><th>Net</th><th>Savings%</th></tr></thead>
+    <tbody>${rows.map(([k,v])=>{const net=v.inc-v.exp,sr=v.inc>0?Math.round(net/v.inc*100):0,isc=k===cur;
+      return`<tr${isc?' class="cur"':''}><td><strong>${plabel(k,period)}</strong>${isc?' <span class="tag tc">NOW</span>':''}</td>
+        <td style="color:${cfg.p1Col}">+${fmt(v.inc)}</td><td style="color:${cfg.p2Col}">-${fmt(v.exp)}</td>
+        <td class="bc ${net>=0?'p':'n'}">${net>=0?'+':''}${fmt(net)}</td>
+        <td>${sr>=0?`<span class="tag tg">${sr}%</span>`:`<span class="tag tr">${sr}%</span>`}</td></tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+/* ── EXPORT ── */
+function exportCSV(p){
+  let base=tab==='all'?txns:txns.filter(t=>t.person===tab);
+  const sorted=base.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  let run=0;
+  const rows=sorted.map(t=>{run+=t.type==='Income'?t.amount:-t.amount;
+    return[t.date,t.type,t.category,t.description,pname(t.person),(t.type==='Income'?t.amount:-t.amount).toFixed(2),run.toFixed(2),plabel(pkey(t.date,p),p)];});
+  const ck2=pkey(new Date().toISOString().split('T')[0],p);
+  const toEx=p==='yearly'?rows:rows.filter((_,i)=>pkey(sorted[i].date,p)===ck2);
+  const hdr=['Date','Type','Category','Description','Person','Amount','Running Balance','Period'];
+  const csv=[hdr,...toEx].map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const lbl=plabel(ck2,p);
+  const fn=`Budget_${(tab==='all'?'All':pname(tab)).replace(/ /g,'_')}_${lbl.replace(/[^a-z0-9]/gi,'_')}_${p}.csv`;
+  const blob=new Blob([csv],{type:'text/csv'});const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=fn;a.click();URL.revokeObjectURL(url);
+  toast('DOWNLOAD: '+fn);
+}
+
+/* ── SETTINGS ── */
+function openSettings(){
+  document.getElementById('cfg-title').value=cfg.title;
+  document.getElementById('name-p1').value=cfg.p1;
+  document.getElementById('name-p2').value=cfg.p2;
+  document.getElementById('col-p1').value=cfg.p1Col;
+  document.getElementById('col-p2').value=cfg.p2Col;
+  document.getElementById('col-hh').value=cfg.hhCol;
+  document.getElementById('sw-p1').style.background=cfg.p1Col;
+  document.getElementById('sw-p2').style.background=cfg.p2Col;
+  document.getElementById('sw-hh').style.background=cfg.hhCol;
+  renderMgrs();
+  document.getElementById('modal').classList.add('open');
+}
+function closeSettings(){document.getElementById('modal').classList.remove('open');}
+function closeOut(e){if(e.target===document.getElementById('modal'))closeSettings();}
+
+function saveTitle(){
+  const t=document.getElementById('cfg-title').value.trim();
+  if(t)cfg.title=t;sv();applyTitle();toast('TITLE UPDATED');
+}
+function saveMembers(){
+  const n1=document.getElementById('name-p1').value.trim();
+  const n2=document.getElementById('name-p2').value.trim();
+  if(n1)cfg.p1=n1;if(n2)cfg.p2=n2;
+  sv();applyNames();applyPersonColors();render();toast('MEMBERS UPDATED');
+}
+
+function renderMgrs(){
+  ['exp','inc'].forEach(type=>{
+    const cats=type==='exp'?cfg.eCats:cfg.iCats;
+    const cols=type==='exp'?cfg.eCols:cfg.iCols;
+    document.getElementById(type+'-mgr').innerHTML=cats.map((c,i)=>{
+      const col=cols[c]||VP[i%VP.length];
+      return`<div class="cat-mgr-item">
+        <div class="cat-dot" style="background:${col};box-shadow:0 0 5px ${col}90"></div>
+        <span class="cat-mgr-name">${c}</span>
+        <div class="cswatch" style="background:${col}" title="Change color">
+          <input type="color" value="${col}" onchange="updateCatCol('${type}',${i},this.value)" oninput="updateCatCol('${type}',${i},this.value)">
+        </div>
+        <button class="cat-del" onclick="delCat('${type}',${i})">&#10005;</button>
+      </div>`;
+    }).join('');
+  });
+}
+
+function updateCatCol(type,idx,col){
+  const cats=type==='exp'?cfg.eCats:cfg.iCats;
+  const cols=type==='exp'?cfg.eCols:cfg.iCols;
+  cols[cats[idx]]=col;sv();render();renderMgrs();
+}
+function addExpCat(){
+  const v=document.getElementById('new-exp').value.trim();if(!v)return;
+  cfg.eCats.push(v);cfg.eCols[v]=VP[cfg.eCats.length%VP.length];
+  document.getElementById('new-exp').value='';sv();rebuildDropdowns();renderMgrs();toast('CAT ADDED: '+v.toUpperCase());
+}
+function addIncCat(){
+  const v=document.getElementById('new-inc').value.trim();if(!v)return;
+  cfg.iCats.push(v);cfg.iCols[v]=VP[(cfg.iCats.length+3)%VP.length];
+  document.getElementById('new-inc').value='';sv();rebuildDropdowns();renderMgrs();toast('SOURCE ADDED: '+v.toUpperCase());
+}
+function delCat(type,i){
+  if(type==='exp'){const n=cfg.eCats[i];cfg.eCats.splice(i,1);delete cfg.eCols[n];}
+  else{const n=cfg.iCats[i];cfg.iCats.splice(i,1);delete cfg.iCols[n];}
+  sv();rebuildDropdowns();renderMgrs();toast('REMOVED');
+}
+function clearAll(){
+  if(!confirm('Clear ALL transaction data?\n\nExport a CSV backup first.'))return;
+  txns=[];sv();render();closeSettings();toast('DATA CLEARED');
+}
+
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2600);
+}
+</script>
+</body>
+</html>
